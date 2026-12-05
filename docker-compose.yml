@@ -20,7 +20,9 @@ services:
       - mongo_data:/data/db
 
   backend:
-    build: ./LuxmanBackend
+    build:
+      context: .
+      dockerfile: ./LuxmanBackend/Dockerfile
     container_name: luxman_backend_prod
     ports:
       - "5294:8080"
@@ -43,7 +45,9 @@ services:
       - mongo
 
   frontend:
-    build: ./luxman-frontend
+    build:
+      context: .
+      dockerfile: ./luxman-frontend/Dockerfile
     container_name: luxman_frontend_prod
     ports:
       - "8080:80"

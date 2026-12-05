@@ -1,6 +1,9 @@
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
-WORKDIR /app
-COPY . .
+WORKDIR /src
+COPY LuxmanBackend/ ./LuxmanBackend/
+COPY assets/membretes/ ./assets/membretes/
+COPY assets/img/equipos/ ./assets/img/equipos/
+WORKDIR /src/LuxmanBackend
 RUN dotnet publish -c Release -o /app/out
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0

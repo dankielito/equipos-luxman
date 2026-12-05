@@ -16,9 +16,10 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
 
-  <!-- imagenes del membrete (header/footer) que usa QuestPDF, se copian al publicar -->
+  <!-- recursos estaticos unificados en ../assets (membretes QuestPDF y semillas del catalogo) -->
   <ItemGroup>
-    <None Update="Assets\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../assets/membretes/*" Link="assets/membretes/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../assets/img/equipos/*" Link="assets/img/equipos/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
