@@ -5,7 +5,7 @@
  */
 import { motion } from "framer-motion";
 import { ArrowLeft, Calculator, Layers, ShieldCheck } from "lucide-react";
-import "../../landing/LandingPage.css";
+import "../../landing/pagina_principal/css/LandingPage.css";
 import Planos from "../planos/Planos";
 import TablaCosteoMateriales from "../planos/funciones/TablaCosteoMateriales";
 import { useCalculadoraCotizacion } from "./funciones/useCalculadoraCotizacion";

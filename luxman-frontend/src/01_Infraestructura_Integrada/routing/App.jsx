@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import LandingPage from '../../02_Desarrollo_Propio/landing/LandingPage';
+import LandingPage from '../../02_Desarrollo_Propio/landing/pagina_principal/LandingPage';
 import ChatMemebretes from '../../02_Desarrollo_Propio/ingenieria/chat_membretes/ChatMemebretes';
 import AccesoAdmin from '../auth/AccesoAdmin';
 import PanelRaul from '../../02_Desarrollo_Propio/directivo/panel_raul/PanelRaul';
