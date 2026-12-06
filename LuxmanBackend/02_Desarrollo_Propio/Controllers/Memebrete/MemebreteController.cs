@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using LuxmanErp.Models;
+using LuxmanErp.Parametros;
 using LuxmanErp.Services;
 
 namespace LuxmanErp.Controllers
@@ -23,9 +24,13 @@ namespace LuxmanErp.Controllers
         public int NumeroFolio { get; set; }
     }
 
+    /// <summary>
+    /// Controlador principal del asistente conversacional de cotizaciones con membrete PDF (/api/memebretes).
+    /// Procesa texto nuevo o correcciones y genera el documento PDF almacenado en MongoDB.
+    /// </summary>
     [ApiController]
     [Route("api/memebretes")]
-    public class MemebreteController : ControllerBase
+    public partial class MemebreteController : ControllerBase
     {
         private readonly MemebretePdfService servicioPdf;
         private readonly MemebreteRepository repositorio;
@@ -46,7 +51,7 @@ namespace LuxmanErp.Controllers
             try
             {
                 string textoFinal = peticion.Mensaje;
-                string respuestaChat = "Listo, aquí está tu cotización en PDF. Los textos son editables directamente sobre el documento.";
+                string respuestaChat = ParametrosMemebrete.MensajeRespuestaNuevaCotizacion;
                 bool fueCorregido = false;
 
                 if (TextoCotizacionParser.EsCorreccion(peticion.Mensaje))
@@ -100,7 +105,7 @@ namespace LuxmanErp.Controllers
                     FechaCreacion = docGuardado.FechaCreacion,
                     NombreArchivo = ArmarNombreArchivo(docGuardado.NumeroFolio, docGuardado.NombreCliente, fechaActual),
                     Corregido = fueCorregido,
-                    Mensaje = $"{respuestaChat} (Folio MEM-{docGuardado.NumeroFolio:D5})"
+                    Mensaje = $"{respuestaChat} (Folio {ParametrosMemebrete.PrefijoFolioMemebrete}{docGuardado.NumeroFolio:D5})"
                 });
             }
             catch (Exception error)
@@ -109,118 +114,12 @@ namespace LuxmanErp.Controllers
             }
         }
 
-        [HttpGet]
-        public async Task<IActionResult> Historial()
-        {
-            try
-            {
-                return Ok(await repositorio.ListarAsync());
-            }
-            catch (Exception error)
-            {
-                return StatusCode(500, "Error al consultar el historial: " + error.Message);
-            }
-        }
-
-        [HttpGet("{id_documento}/pdf")]
-        public async Task<IActionResult> ObtenerPdf(string id_documento, [FromQuery] bool descargar = false)
-        {
-            try
-            {
-                var documento = await repositorio.ObtenerAsync(id_documento);
-                if (documento == null) return NotFound("No existe ese documento.");
-
-                string nombre = ArmarNombreArchivo(
-                    Math.Max(1, documento.NumeroFolio),
-                    documento.NombreCliente,
-                    documento.FechaCreacion.ToLocalTime());
-                return descargar
-                    ? File(documento.ArchivoPdf, "application/pdf", nombre)
-                    : File(documento.ArchivoPdf, "application/pdf");
-            }
-            catch (FormatException)
-            {
-                return NotFound("Identificador inválido.");
-            }
-            catch (Exception error)
-            {
-                return StatusCode(500, "Error al obtener el PDF: " + error.Message);
-            }
-        }
-
-        [HttpDelete("{id_documento}")]
-        public async Task<IActionResult> MoverAPapelera(string id_documento)
-        {
-            try
-            {
-                bool exito = await repositorio.MoverAPapeleraAsync(id_documento);
-                if (!exito) return NotFound("No se encontró el documento especificado.");
-                return Ok(new RespuestaMensajeDTO { Mensaje = "Cotización movida a la papelera." });
-            }
-            catch (Exception error)
-            {
-                return StatusCode(500, "Error al mover a la papelera: " + error.Message);
-            }
-        }
-
-        [HttpGet("papelera")]
-        public async Task<IActionResult> ListarPapelera()
-        {
-            try
-            {
-                return Ok(await repositorio.ListarPapeleraAsync());
-            }
-            catch (Exception error)
-            {
-                return StatusCode(500, "Error al consultar la papelera: " + error.Message);
-            }
-        }
-
-        [HttpPost("{id_documento}/restaurar")]
-        public async Task<IActionResult> Restaurar(string id_documento)
-        {
-            try
-            {
-                var (exito, folioAsignado, reasignado) = await repositorio.RestaurarAsync(id_documento, servicioPdf);
-                if (!exito) return NotFound("No se encontró el documento especificado en la papelera.");
-
-                string msg = reasignado
-                    ? $"Cotización restaurada con el nuevo folio disponible MEM-{folioAsignado:D5}."
-                    : $"Cotización MEM-{folioAsignado:D5} restaurada exitosamente.";
-
-                return Ok(new RespuestaRestaurarMemebreteDTO
-                {
-                    Mensaje = msg,
-                    NumeroFolio = folioAsignado
-                });
-            }
-            catch (Exception error)
-            {
-                return StatusCode(500, "Error al restaurar la cotización: " + error.Message);
-            }
-        }
-
-        [HttpDelete("{id_documento}/permanente")]
-        public async Task<IActionResult> EliminarPermanente(string id_documento)
-        {
-            try
-            {
-                bool exito = await repositorio.EliminarPermanenteAsync(id_documento);
-                if (!exito) return NotFound("No se encontró el documento a eliminar.");
-                return Ok(new RespuestaMensajeDTO { Mensaje = "Cotización eliminada permanentemente." });
-            }
-            catch (Exception error)
-            {
-                return StatusCode(500, "Error al eliminar la cotización: " + error.Message);
-            }
-        }
-
         private static string ArmarNombreArchivo(int folio, string cliente, DateTime fecha)
         {
             string limpio = new string(cliente.Where(c => char.IsLetterOrDigit(c) || c == ' ').ToArray())
                 .Trim().Replace(' ', '_');
-            if (limpio.Length == 0) limpio = "Cliente";
-            return $"Cotizacion_MEM-{Math.Max(1, folio):D5}_{limpio}_{fecha:yyyyMMdd}.pdf";
+            if (limpio.Length == 0) limpio = ParametrosMemebrete.NombreClientePorDefecto;
+            return $"{ParametrosMemebrete.PrefijoArchivoCotizacion}{Math.Max(1, folio):D5}_{limpio}_{fecha:yyyyMMdd}.pdf";
         }
     }
 }

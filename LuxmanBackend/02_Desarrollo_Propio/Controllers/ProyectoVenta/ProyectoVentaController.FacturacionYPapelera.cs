@@ -1,105 +1,15 @@
 using System;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using LuxmanErp.Models;
-using LuxmanErp.Services;
+using LuxmanErp.Parametros;
 
 namespace LuxmanErp.Controllers
 {
-    [ApiController]
-    [Route("api/proyectos_venta")]
-    public class ProyectoVentaController : ControllerBase
+    /// <summary>
+    /// Operaciones comerciales de cierre de venta, facturación en PDF y papelera de proyectos.
+    /// </summary>
+    public partial class ProyectoVentaController
     {
-        private static readonly Regex RegexFolioEstricto = new(
-            @"^LUX-\d{4}-\d{3}$",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
-
-        private readonly ProyectoVentaService servicioProyectos;
-        private readonly FacturaPdfService servicioFacturaPdf;
-
-        public ProyectoVentaController(
-            ProyectoVentaService servicioProyectos,
-            FacturaPdfService servicioFacturaPdf)
-        {
-            this.servicioProyectos = servicioProyectos;
-            this.servicioFacturaPdf = servicioFacturaPdf;
-        }
-
-        [HttpGet]
-        public IActionResult Listar()
-        {
-            try
-            {
-                return Ok(servicioProyectos.Listar(eliminados: false));
-            }
-            catch (Exception error)
-            {
-                return StatusCode(500, "Error al consultar los proyectos de venta: " + error.Message);
-            }
-        }
-
-        [HttpGet("papelera")]
-        public IActionResult ListarPapelera()
-        {
-            try
-            {
-                return Ok(servicioProyectos.Listar(eliminados: true));
-            }
-            catch (Exception error)
-            {
-                return StatusCode(500, "Error al consultar la papelera de proyectos: " + error.Message);
-            }
-        }
-
-        // endpoint publico sin autenticacion (consulta por folio en proyectos_venta y solicitudes_contacto)
-        [HttpGet("seguimiento/{folio?}")]
-        public IActionResult SeguimientoPublico(string? folio)
-        {
-            if (string.IsNullOrEmpty(folio) ||
-                folio.Length != 12 ||
-                !RegexFolioEstricto.IsMatch(folio))
-            {
-                return BadRequest("Formato de folio inválido");
-            }
-
-            try
-            {
-                var info = servicioProyectos.ObtenerSeguimientoPublico(folio);
-                if (info == null)
-                    return NotFound("No se encontró ninguna solicitud ni pedido registrado con ese folio.");
-                return Ok(info);
-            }
-            catch (ArgumentException errorFormato)
-            {
-                return BadRequest(errorFormato.Message);
-            }
-            catch (Exception)
-            {
-                return StatusCode(500, "No se pudo consultar el seguimiento del proyecto.");
-            }
-        }
-
-        [HttpPost]
-        public IActionResult Crear([FromBody] ProyectoVentaRequestDTO datos)
-        {
-            if (datos == null)
-                return BadRequest("No se recibieron los datos del proyecto.");
-
-            try
-            {
-                var creado = servicioProyectos.Crear(datos);
-                return Ok(creado);
-            }
-            catch (ArgumentException errorValidacion)
-            {
-                return BadRequest(errorValidacion.Message);
-            }
-            catch (Exception error)
-            {
-                return StatusCode(500, "Error al crear el proyecto: " + error.Message);
-            }
-        }
-
         [HttpPatch("{id_proyecto}/cerrar-venta")]
         public IActionResult CerrarVenta(int id_proyecto, [FromBody] CerrarVentaProyectoDTO datos)
         {
@@ -156,17 +66,17 @@ namespace LuxmanErp.Controllers
                     return NotFound("No se encontró el proyecto especificado.");
 
                 if (string.IsNullOrWhiteSpace(proyecto.EstadoFacturacion) ||
-                    string.Equals(proyecto.EstadoFacturacion, "PENDIENTE", StringComparison.OrdinalIgnoreCase))
+                    string.Equals(proyecto.EstadoFacturacion, ParametrosProyectoVenta.EstadoFacturacionPendiente, StringComparison.OrdinalIgnoreCase))
                 {
                     return BadRequest("Este proyecto aún no ha sido facturado.");
                 }
 
                 byte[] bytesPdf = servicioFacturaPdf.GenerarPdfFactura(proyecto);
                 string nombreArchivo = string.IsNullOrWhiteSpace(proyecto.FolioFactura)
-                    ? $"Factura_{proyecto.CodigoFolio}.pdf"
+                    ? $"{ParametrosProyectoVenta.PrefijoArchivoFactura}{proyecto.CodigoFolio}.pdf"
                     : $"{proyecto.FolioFactura}.pdf";
 
-                return File(bytesPdf, "application/pdf", nombreArchivo);
+                return File(bytesPdf, ParametrosProyectoVenta.MimePdf, nombreArchivo);
             }
             catch (Exception error)
             {
@@ -174,26 +84,16 @@ namespace LuxmanErp.Controllers
             }
         }
 
-        [HttpPatch("{id_proyecto}/etapa")]
-        public IActionResult ActualizarEtapa(int id_proyecto, [FromBody] ActualizarEtapaProyectoDTO datos)
+        [HttpGet("papelera")]
+        public IActionResult ListarPapelera()
         {
-            if (datos == null)
-                return BadRequest("No se recibió la etapa de fabricación.");
-
             try
             {
-                var actualizado = servicioProyectos.ActualizarEtapa(id_proyecto, datos.EtapaFabricacion);
-                if (actualizado == null)
-                    return NotFound("No se encontró el proyecto especificado.");
-                return Ok(actualizado);
-            }
-            catch (ArgumentException errorValidacion)
-            {
-                return BadRequest(errorValidacion.Message);
+                return Ok(servicioProyectos.Listar(eliminados: true));
             }
             catch (Exception error)
             {
-                return StatusCode(500, "Error al actualizar la etapa de fabricación: " + error.Message);
+                return StatusCode(500, "Error al consultar la papelera de proyectos: " + error.Message);
             }
         }
 
@@ -205,7 +105,7 @@ namespace LuxmanErp.Controllers
                 bool exito = servicioProyectos.MoverAPapelera(id_proyecto);
                 if (!exito)
                     return NotFound("No se encontró el proyecto especificado.");
-                return Ok(new RespuestaMensajeDTO { Mensaje = "Proyecto movido a la papelera." });
+                return Ok(new RespuestaMensajeDTO { Mensaje = ParametrosProyectoVenta.MensajeMovidoPapelera });
             }
             catch (Exception error)
             {
@@ -237,7 +137,7 @@ namespace LuxmanErp.Controllers
                 bool exito = servicioProyectos.EliminarDefinitivo(id_proyecto);
                 if (!exito)
                     return NotFound("No se encontró el proyecto a eliminar.");
-                return Ok(new RespuestaMensajeDTO { Mensaje = "Proyecto eliminado permanentemente." });
+                return Ok(new RespuestaMensajeDTO { Mensaje = ParametrosProyectoVenta.MensajeEliminadoPermanente });
             }
             catch (Exception error)
             {
