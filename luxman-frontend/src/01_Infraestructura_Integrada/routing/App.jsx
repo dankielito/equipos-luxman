@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import LandingPage from '../../02_Desarrollo_Propio/landing/LandingPage';
-import ChatMemebretes from '../../02_Desarrollo_Propio/ingenieria/ChatMemebretes';
+import ChatMemebretes from '../../02_Desarrollo_Propio/ingenieria/chat_membretes/ChatMemebretes';
 import AccesoAdmin from '../auth/AccesoAdmin';
-import PanelRaul from '../../02_Desarrollo_Propio/directivo/PanelRaul';
+import PanelRaul from '../../02_Desarrollo_Propio/directivo/panel_raul/PanelRaul';
 import AccesoSistemaAdmin from '../auth/AccesoSistemaAdmin';
 import PanelSistemaAdmin from '../../02_Desarrollo_Propio/admin/PanelSistemaAdmin';
 import {
